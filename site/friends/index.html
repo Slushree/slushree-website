@@ -567,6 +567,30 @@
     row.querySelector('.name').after(activity);
   }
 
+  function updateDiscordAvatar(artwork, url) {
+    if (!url) return;
+    if (artwork.querySelector('.discord-avatar')?.src === url) {
+      delete artwork.dataset.pendingAvatar;
+      return;
+    }
+    if (artwork.dataset.pendingAvatar === url) return;
+    artwork.dataset.pendingAvatar = url;
+    const avatar = new Image();
+    avatar.className = 'discord-avatar';
+    avatar.alt = '';
+    avatar.referrerPolicy = 'no-referrer';
+    avatar.onload = () => {
+      if (artwork.dataset.pendingAvatar !== url) return;
+      delete artwork.dataset.pendingAvatar;
+      artwork.querySelector('.discord-avatar')?.remove();
+      artwork.append(avatar);
+    };
+    avatar.onerror = () => {
+      if (artwork.dataset.pendingAvatar === url) delete artwork.dataset.pendingAvatar;
+    };
+    avatar.src = url;
+  }
+
   const profile = template.content.cloneNode(true);
   const profileStatus = profile.querySelector('.status');
   const profileBadge = document.createElement('div');
@@ -641,6 +665,7 @@
   if (document.querySelector('meta[name="discord-bridge"]').content === 'on') {
     const ownRow = document.querySelector('.my-profile .friend');
     function applyPresence(presence) {
+      updateDiscordAvatar(profileBadgeArt, presence?.avatarUrl);
       const online = presence?.status === 'online' || presence?.status === 'dnd';
       profileStatus.src = online ? 'online-box.png' : 'offline-box.png';
       profileStatus.alt = online ? 'Online' : 'Offline';
@@ -673,28 +698,7 @@
         renderGame(row, friend.status, friend.game);
         renderCustomStatus(row, active ? friend.customStatus : null);
         recordLastOnline(row, username, active, friend.lastSeen);
-        const currentAvatar = artwork.querySelector('.discord-avatar');
-        if (friend.avatarUrl && currentAvatar?.src !== friend.avatarUrl &&
-            artwork.dataset.pendingAvatar !== friend.avatarUrl) {
-          const avatar = new Image();
-          avatar.className = 'discord-avatar';
-          avatar.alt = '';
-          avatar.referrerPolicy = 'no-referrer';
-          const url = friend.avatarUrl;
-          artwork.dataset.pendingAvatar = url;
-          avatar.addEventListener('load', () => {
-            if (artwork.dataset.pendingAvatar !== url) return;
-            delete artwork.dataset.pendingAvatar;
-            artwork.querySelector('.discord-avatar')?.remove();
-            artwork.append(avatar);
-          }, { once: true });
-          avatar.addEventListener('error', () => {
-            if (artwork.dataset.pendingAvatar === url) delete artwork.dataset.pendingAvatar;
-          }, { once: true });
-          avatar.src = friend.avatarUrl;
-        } else if (currentAvatar?.src === friend.avatarUrl) {
-          delete artwork.dataset.pendingAvatar;
-        }
+        updateDiscordAvatar(artwork, friend.avatarUrl);
       }
     }
     let streamRevision = 0;
