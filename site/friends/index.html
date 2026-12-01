@@ -523,13 +523,16 @@
   function recordLastOnline(row, username, online, timestamp) {
     const label = row.querySelector('.last-online');
     label.hidden = online;
-    let lastSeen = Math.max(Number(timestamp) || 0, Number(label.dataset.lastSeen) || 0,
-      online ? Date.now() : 0);
+    const serverTime = Number(timestamp);
+    const hasServerTime = Number.isFinite(serverTime) && serverTime > 0;
+    let lastSeen = hasServerTime ? serverTime : Number(label.dataset.lastSeen) || 0;
     try {
-      const key = 'friends:last-seen:' + username;
-      const saved = Number(localStorage.getItem(key)) || 0;
-      if (lastSeen > saved) localStorage.setItem(key, String(lastSeen));
-      lastSeen = Math.max(lastSeen, saved);
+      const key = 'friends:last-seen:discord:' + username;
+      if (hasServerTime) {
+        if (localStorage.getItem(key) !== String(lastSeen)) localStorage.setItem(key, String(lastSeen));
+      } else if (!lastSeen) {
+        lastSeen = Number(localStorage.getItem(key)) || 0;
+      }
     } catch {
       // The label still works for this visit if storage is unavailable.
     }
@@ -538,11 +541,7 @@
   }
   setInterval(() => {
     document.querySelectorAll('.last-online[data-last-seen]:not([hidden])').forEach(updateLastOnline);
-    const owner = document.querySelector('.my-profile .friend');
-    if (owner?.dataset.userId && owner.querySelector('.last-online[hidden][data-last-seen]')) {
-      recordLastOnline(owner, owner.dataset.userId, true);
-    }
-  }, 15000);
+  }, 1000);
 
   function renderGame(row, status, game) {
     row.querySelector('.game')?.remove();
@@ -658,6 +657,7 @@
   if (document.querySelector('meta[name="discord-bridge"]').content === 'on') {
     const ownRow = document.querySelector('.my-profile .friend');
     function applyPresence(presence) {
+      if (!presence) return;
       ownRow.querySelector('strong').textContent = presence?.displayName || presence?.username || 'Profile unavailable';
       ownRow.querySelector('.username').textContent = presence?.username || '';
       if (presence?.userId && ownRow.dataset.userId !== presence.userId) {
