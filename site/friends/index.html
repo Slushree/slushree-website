@@ -539,8 +539,8 @@
   setInterval(() => {
     document.querySelectorAll('.last-online[data-last-seen]:not([hidden])').forEach(updateLastOnline);
     const owner = document.querySelector('.my-profile .friend');
-    if (owner?.querySelector('.last-online[hidden][data-last-seen]')) {
-      recordLastOnline(owner, 'slushree', true);
+    if (owner?.dataset.userId && owner.querySelector('.last-online[hidden][data-last-seen]')) {
+      recordLastOnline(owner, owner.dataset.userId, true);
     }
   }, 15000);
 
@@ -600,16 +600,10 @@
   profileBadgeArt.className = 'profile-badge-art';
   profileBadgeArt.append(profileStatus);
   profileBadgeArt.append(profile.querySelector('.custom-status'));
-  const publicAvatar = new Image();
-  publicAvatar.className = 'discord-avatar';
-  publicAvatar.alt = '';
-  publicAvatar.onload = () => { if (!profileBadgeArt.querySelector('.discord-avatar')) profileBadgeArt.append(publicAvatar); };
-  publicAvatar.src = 'slushree-avatar.png';
   profileBadge.append(profileBadgeArt);
-  profile.querySelector('strong').textContent = 'slushybunni';
-  profile.querySelector('.username').textContent = 'slushybunni';
-  recordLastOnline(profile, 'slushree', false);
-  renderGame(profile, 'online');
+  profile.querySelector('strong').textContent = 'Profile unavailable';
+  profile.querySelector('.username').textContent = '';
+  profile.querySelector('.last-online').hidden = true;
   document.querySelector('.my-profile').append(profile);
 
   const friendRows = [
@@ -661,16 +655,21 @@
 
   const readyTasks = [];
   const decodeImage = image => image.decode().catch(() => {});
-  readyTasks.push(decodeImage(publicAvatar));
   if (document.querySelector('meta[name="discord-bridge"]').content === 'on') {
     const ownRow = document.querySelector('.my-profile .friend');
     function applyPresence(presence) {
+      ownRow.querySelector('strong').textContent = presence?.displayName || presence?.username || 'Profile unavailable';
+      ownRow.querySelector('.username').textContent = presence?.username || '';
+      if (presence?.userId && ownRow.dataset.userId !== presence.userId) {
+        ownRow.dataset.userId = presence.userId;
+        delete ownRow.querySelector('.last-online').dataset.lastSeen;
+      }
       updateDiscordAvatar(profileBadgeArt, presence?.avatarUrl);
       const online = presence?.status === 'online' || presence?.status === 'dnd';
       profileStatus.src = online ? 'online-box.png' : 'offline-box.png';
       profileStatus.alt = online ? 'Online' : 'Offline';
-      if (presence?.status) {
-        recordLastOnline(ownRow, 'slushree', online);
+      if (presence?.userId && presence.status) {
+        recordLastOnline(ownRow, presence.userId, online, presence.lastSeen);
       }
       renderGame(ownRow, presence?.status, presence?.game);
       renderCustomStatus(ownRow, presence?.customStatus);
