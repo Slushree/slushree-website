@@ -33,7 +33,7 @@
     margin: 0 auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   header {
     --header-height: clamp(42px, 6.3vw, 86px);
@@ -408,7 +408,6 @@
 </div>
 <main class="shell" inert>
   <header><img src="header.png" alt="Friend List" draggable="false"></header>
-  <section class="my-profile" aria-label="Your profile"></section>
   <div class="list-area">
     <div class="count">Friends online: 0</div>
     <section class="list" aria-label="Friends" tabindex="0"></section>
@@ -538,10 +537,6 @@
   }
   setInterval(() => {
     document.querySelectorAll('.last-online[data-last-seen]:not([hidden])').forEach(updateLastOnline);
-    const owner = document.querySelector('.my-profile .friend');
-    if (owner?.querySelector('.last-online[hidden][data-last-seen]')) {
-      recordLastOnline(owner, 'slushree', true);
-    }
   }, 15000);
 
   function renderGame(row, status, game) {
@@ -591,26 +586,10 @@
     avatar.src = url;
   }
 
-  const profile = template.content.cloneNode(true);
-  const profileStatus = profile.querySelector('.status');
   const profileBadge = document.createElement('div');
   profileBadge.className = 'profile-badge';
-  profileStatus.replaceWith(profileBadge);
   const profileBadgeArt = document.createElement('div');
   profileBadgeArt.className = 'profile-badge-art';
-  profileBadgeArt.append(profileStatus);
-  profileBadgeArt.append(profile.querySelector('.custom-status'));
-  const publicAvatar = new Image();
-  publicAvatar.className = 'discord-avatar';
-  publicAvatar.alt = '';
-  publicAvatar.onload = () => { if (!profileBadgeArt.querySelector('.discord-avatar')) profileBadgeArt.append(publicAvatar); };
-  publicAvatar.src = 'slushree-avatar.png';
-  profileBadge.append(profileBadgeArt);
-  profile.querySelector('strong').textContent = 'Slushree';
-  profile.querySelector('.username').textContent = 'Slushree';
-  recordLastOnline(profile, 'slushree', false);
-  renderGame(profile, 'online');
-  document.querySelector('.my-profile').append(profile);
 
   const friendRows = [
     { key: 'blizzerd', name: 'Blizzerd', username: 'andant5742' },
@@ -661,19 +640,8 @@
 
   const readyTasks = [];
   const decodeImage = image => image.decode().catch(() => {});
-  readyTasks.push(decodeImage(publicAvatar));
   if (document.querySelector('meta[name="discord-bridge"]').content === 'on') {
-    const ownRow = document.querySelector('.my-profile .friend');
     function applyPresence(presence) {
-      updateDiscordAvatar(profileBadgeArt, presence?.avatarUrl);
-      const online = presence?.status === 'online' || presence?.status === 'dnd';
-      profileStatus.src = online ? 'online-box.png' : 'offline-box.png';
-      profileStatus.alt = online ? 'Online' : 'Offline';
-      if (presence?.status) {
-        recordLastOnline(ownRow, 'slushree', online);
-      }
-      renderGame(ownRow, presence?.status, presence?.game);
-      renderCustomStatus(ownRow, presence?.customStatus);
       const onlineFriends = [];
       const offlineFriends = [];
       for (const friend of friendRows) {
@@ -733,7 +701,7 @@
   }
 
   const shell = document.querySelector('.shell');
-  const rows = [document.querySelector('.my-profile .friend'), ...list.children];
+  const rows = [...list.children];
   const pageLoaded = document.readyState === 'complete'
     ? Promise.resolve()
     : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
@@ -806,7 +774,7 @@
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const direction = event.key === 'ArrowUp' ? -1 : 1;
-    const orderedRows = [rows[0], ...list.children];
+    const orderedRows = [...list.children];
     keyboardIndex = active
       ? Math.max(0, Math.min(orderedRows.length - 1, orderedRows.indexOf(active) + direction))
       : 0;
@@ -816,7 +784,7 @@
 
   document.addEventListener('pointermove', (event) => {
     if (shell.inert || drag || event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)) return;
-    highlight(event.target.closest('.list .friend, .my-profile .friend'), false);
+    highlight(event.target.closest('.list .friend'), false);
   });
 </script>
 </html>
