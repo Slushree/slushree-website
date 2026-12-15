@@ -105,7 +105,7 @@ function finishStartup() {
 
 function waitForBackground() {
   return new Promise(resolve => {
-    const events = ['loadeddata', 'seeked', 'canplay'];
+    const events = ['seeked', 'canplay', 'playing'];
     const source = backgroundVideo.querySelector('source:last-child');
     function done() {
       for (const event of events) backgroundVideo.removeEventListener(event, check);
@@ -115,7 +115,7 @@ function waitForBackground() {
     }
     function check() {
       if (backgroundVideo.error || backgroundVideo.networkState === HTMLMediaElement.NETWORK_NO_SOURCE ||
-          (!backgroundVideo.seeking && backgroundVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)) done();
+          (!backgroundVideo.seeking && backgroundVideo.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA)) done();
     }
     for (const event of events) backgroundVideo.addEventListener(event, check);
     backgroundVideo.addEventListener('error', done);
