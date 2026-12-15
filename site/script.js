@@ -28,8 +28,8 @@ function launchConfettiBurst(asset) {
   confetti.addEventListener('animationend', cleanup, { once: true });
   confetti.src = url;
 }
-const mainMusic = new Audio(birthday ? 'assets/birthday-loop.flac' : 'assets/main-music.mp3');
-const birthdayIntro = birthday ? new Audio('assets/birthday-intro.flac') : null;
+const mainMusic = new Audio();
+const birthdayIntro = birthday ? new Audio() : null;
 let homepageMusic = birthdayIntro ?? mainMusic;
 const friendsMusic = new Audio('site/assets/wii-u-friend-list-loop.wav');
 friendsMusic.loop = true;
@@ -103,14 +103,21 @@ function finishStartup() {
   });
 }
 
+async function loadMedia(media, source) {
+  const response = await fetch(source);
+  if (!response.ok) throw new Error('Could not load ' + source);
+  const asset = await response.blob();
+  const url = URL.createObjectURL(asset);
+  media.src = url;
+  return url;
+}
+
 function waitForBackground() {
   return new Promise(resolve => {
     const events = ['seeked', 'canplay', 'playing'];
-    const source = backgroundVideo.querySelector('source:last-child');
     function done() {
       for (const event of events) backgroundVideo.removeEventListener(event, check);
       backgroundVideo.removeEventListener('error', done);
-      source?.removeEventListener('error', done);
       resolve();
     }
     function check() {
@@ -119,13 +126,17 @@ function waitForBackground() {
     }
     for (const event of events) backgroundVideo.addEventListener(event, check);
     backgroundVideo.addEventListener('error', done);
-    source?.addEventListener('error', done);
     check();
   });
 }
 
 const returningFromFriends = new URLSearchParams(location.search).get('from') === 'friends';
+const videoSource = backgroundVideo.querySelector('source').dataset.src;
+const musicSource = birthday ? 'assets/birthday-loop.flac' : 'assets/main-music.mp3';
 if (returningFromFriends) {
+  backgroundVideo.src = videoSource;
+  mainMusic.src = musicSource;
+  if (birthdayIntro) birthdayIntro.src = 'assets/birthday-intro.flac';
   const cleanUrl = new URL(location.href);
   cleanUrl.searchParams.delete('from');
   history.replaceState(history.state, '', cleanUrl);
@@ -143,7 +154,13 @@ if (returningFromFriends) {
     document.fonts.ready,
     ...Array.from(document.querySelectorAll('.page-shell img'), image => image.decode()),
   ]));
-  Promise.all([minimumSplash, homepageReady, waitForBackground(), confettiAsset]).then(finishStartup);
+  const backgroundReady = loadMedia(backgroundVideo, videoSource).then(waitForBackground);
+  const musicReady = loadMedia(mainMusic, musicSource).catch(() => { mainMusic.src = musicSource; });
+  const birthdayIntroReady = birthdayIntro && loadMedia(birthdayIntro, 'assets/birthday-intro.flac')
+    .catch(() => { homepageMusic = mainMusic; });
+  Promise.allSettled([
+    minimumSplash, homepageReady, backgroundReady, musicReady, birthdayIntroReady, confettiAsset,
+  ]).then(finishStartup);
 }
 
 document.addEventListener('pointerdown', () => {
