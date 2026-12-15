@@ -98,6 +98,27 @@ function finishStartup() {
   });
 }
 
+function waitForBackground() {
+  return new Promise(resolve => {
+    const events = ['loadeddata', 'seeked', 'canplay'];
+    const source = backgroundVideo.querySelector('source:last-child');
+    function done() {
+      for (const event of events) backgroundVideo.removeEventListener(event, check);
+      backgroundVideo.removeEventListener('error', done);
+      source?.removeEventListener('error', done);
+      resolve();
+    }
+    function check() {
+      if (backgroundVideo.error || backgroundVideo.networkState === HTMLMediaElement.NETWORK_NO_SOURCE ||
+          (!backgroundVideo.seeking && backgroundVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA)) done();
+    }
+    for (const event of events) backgroundVideo.addEventListener(event, check);
+    backgroundVideo.addEventListener('error', done);
+    source?.addEventListener('error', done);
+    check();
+  });
+}
+
 const returningFromFriends = new URLSearchParams(location.search).get('from') === 'friends';
 if (returningFromFriends) {
   const cleanUrl = new URL(location.href);
@@ -108,7 +129,15 @@ if (returningFromFriends) {
   startMainMusic();
 } else {
   playAudio(introSound);
-  setTimeout(finishStartup, 5000);
+  const minimumSplash = new Promise(resolve => setTimeout(resolve, 5000));
+  const pageLoaded = document.readyState === 'complete'
+    ? Promise.resolve()
+    : new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+  const homepageReady = pageLoaded.then(() => Promise.allSettled([
+    document.fonts.ready,
+    ...Array.from(document.querySelectorAll('.page-shell img'), image => image.decode()),
+  ]));
+  Promise.all([minimumSplash, homepageReady, waitForBackground()]).then(finishStartup);
 }
 
 document.addEventListener('pointerdown', () => {
