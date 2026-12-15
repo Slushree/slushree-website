@@ -1,5 +1,7 @@
 const startup = document.querySelector('#startup');
 const backgroundVideo = document.querySelector('#background-video');
+const pageShell = document.querySelector('.page-shell');
+pageShell.inert = true;
 
 const introSound = new Audio('assets/startup.mp3');
 const now = Date.now();
@@ -90,7 +92,10 @@ function finishStartup() {
   startMainMusic();
 
   startup.classList.add('startup-leaving');
-  setTimeout(() => startup.remove(), 500);
+  setTimeout(() => {
+    startup.remove();
+    pageShell.inert = false;
+  }, 500);
   confettiAsset?.then(asset => {
     if (!asset) return;
     launchConfettiBurst(asset);
@@ -126,6 +131,7 @@ if (returningFromFriends) {
   history.replaceState(history.state, '', cleanUrl);
   startupFinished = introFinished = true;
   startup.remove();
+  pageShell.inert = false;
   startMainMusic();
 } else {
   playAudio(introSound);
@@ -137,7 +143,7 @@ if (returningFromFriends) {
     document.fonts.ready,
     ...Array.from(document.querySelectorAll('.page-shell img'), image => image.decode()),
   ]));
-  Promise.all([minimumSplash, homepageReady, waitForBackground()]).then(finishStartup);
+  Promise.all([minimumSplash, homepageReady, waitForBackground(), confettiAsset]).then(finishStartup);
 }
 
 document.addEventListener('pointerdown', () => {
@@ -160,7 +166,6 @@ function resumeMusic() {
   playAudio(openChannel?.music ?? (introFinished ? homepageMusic : introSound));
 }
 
-const pageShell = document.querySelector('.page-shell');
 if (birthday) {
   const messages = [
     'It’s My Birthday!!!',
