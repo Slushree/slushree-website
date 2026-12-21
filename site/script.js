@@ -4,33 +4,7 @@ const pageShell = document.querySelector('.page-shell');
 pageShell.inert = true;
 
 const introSound = new Audio('assets/startup.mp3');
-const now = Date.now();
-const birthday = now >= Date.parse('2026-12-15T00:00:00-04:00') &&
-  now < Date.parse('2026-12-16T00:00:00-04:00');
-const confettiSource = 'assets/birthday-confetti-30fps.webp';
-const showConfetti = birthday && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const confettiAsset = showConfetti ? fetch(confettiSource)
-  .then(response => response.ok ? response.blob() : null)
-  .catch(() => null) : null;
-
-function launchConfettiBurst(asset) {
-  const url = URL.createObjectURL(asset);
-  const confetti = new Image();
-  confetti.className = 'birthday-confetti';
-  confetti.alt = '';
-  confetti.draggable = false;
-  const cleanup = () => {
-    confetti.remove();
-    URL.revokeObjectURL(url);
-  };
-  confetti.addEventListener('load', () => document.body.append(confetti), { once: true });
-  confetti.addEventListener('error', cleanup, { once: true });
-  confetti.addEventListener('animationend', cleanup, { once: true });
-  confetti.src = url;
-}
 const mainMusic = new Audio();
-const birthdayIntro = birthday ? new Audio() : null;
-let homepageMusic = birthdayIntro ?? mainMusic;
 const friendsMusic = new Audio('site/assets/wii-u-friend-list-loop.wav');
 friendsMusic.loop = true;
 friendsMusic.volume = .65;
@@ -47,13 +21,6 @@ let introFinished = false;
 introSound.preload = 'auto';
 mainMusic.loop = true;
 mainMusic.preload = 'auto';
-if (birthdayIntro) {
-  birthdayIntro.preload = 'auto';
-  birthdayIntro.addEventListener('ended', () => {
-    homepageMusic = mainMusic;
-    startMainMusic();
-  }, { once: true });
-}
 hoverSound.preload = 'auto';
 clickSound.preload = 'auto';
 
@@ -63,7 +30,7 @@ function playAudio(audio) {
 }
 
 function startMainMusic() {
-  if (introFinished && !openChannel) playAudio(homepageMusic);
+  if (introFinished && !openChannel) playAudio(mainMusic);
 }
 
 backgroundVideo.addEventListener('loadedmetadata', () => {
@@ -96,11 +63,6 @@ function finishStartup() {
     startup.remove();
     pageShell.inert = false;
   }, 500);
-  confettiAsset?.then(asset => {
-    if (!asset) return;
-    launchConfettiBurst(asset);
-    setTimeout(() => launchConfettiBurst(asset), 2400);
-  });
 }
 
 async function loadMedia(media, source) {
@@ -132,11 +94,10 @@ function waitForBackground() {
 
 const returningFromFriends = new URLSearchParams(location.search).get('from') === 'friends';
 const videoSource = backgroundVideo.querySelector('source').dataset.src;
-const musicSource = birthday ? 'assets/birthday-loop.flac' : 'assets/main-music.mp3';
+const musicSource = 'assets/main-music.mp3';
 if (returningFromFriends) {
   backgroundVideo.src = videoSource;
   mainMusic.src = musicSource;
-  if (birthdayIntro) birthdayIntro.src = 'assets/birthday-intro.flac';
   const cleanUrl = new URL(location.href);
   cleanUrl.searchParams.delete('from');
   history.replaceState(history.state, '', cleanUrl);
@@ -156,10 +117,8 @@ if (returningFromFriends) {
   ]));
   const backgroundReady = loadMedia(backgroundVideo, videoSource).then(waitForBackground);
   const musicReady = loadMedia(mainMusic, musicSource).catch(() => { mainMusic.src = musicSource; });
-  const birthdayIntroReady = birthdayIntro && loadMedia(birthdayIntro, 'assets/birthday-intro.flac')
-    .catch(() => { homepageMusic = mainMusic; });
   Promise.allSettled([
-    minimumSplash, homepageReady, backgroundReady, musicReady, birthdayIntroReady, confettiAsset,
+    minimumSplash, homepageReady, backgroundReady, musicReady,
   ]).then(finishStartup);
 }
 
@@ -169,57 +128,19 @@ document.addEventListener('pointerdown', () => {
     playAudio(introSound);
   }
 
-  if (startupFinished && introFinished && homepageMusic.paused) {
-    playAudio(homepageMusic);
+  if (startupFinished && introFinished && mainMusic.paused) {
+    playAudio(mainMusic);
   }
 }, { once: false });
 
 function pauseSound() {
   [introSound, mainMusic, clickSound, hoverSound, friendsMusic, newsMusic].forEach(audio => audio.pause());
-  birthdayIntro?.pause();
 }
 
 function resumeMusic() {
-  playAudio(openChannel?.music ?? (introFinished ? homepageMusic : introSound));
+  playAudio(openChannel?.music ?? (introFinished ? mainMusic : introSound));
 }
 
-if (birthday) {
-  const messages = [
-    'It’s My Birthday!!!',
-    'Oh? Me? It’s My Birthday!',
-    'What’s This? It’s My Birthday!',
-    'This Is My Birthday Text',
-    'p',
-    'Me When I Have A Birthday So I Add It Here',
-  ];
-  const banner = document.createElement('div');
-  banner.className = 'birthday-banner';
-  const track = document.createElement('div');
-  track.className = 'birthday-banner-track';
-  let message = messages[0];
-  try {
-    const key = 'birthday-2026-banner-message';
-    const previous = localStorage.getItem(key);
-    if (previous !== null) {
-      const choices = messages.filter(line => line !== previous);
-      message = choices[Math.floor(Math.random() * choices.length)];
-    }
-    localStorage.setItem(key, message);
-  } catch {
-    // Keep the first message if browser storage is unavailable.
-  }
-  for (const [index, part] of message.split('’').entries()) {
-    if (index > 0) {
-      const apostrophe = document.createElement('span');
-      apostrophe.className = 'birthday-apostrophe';
-      apostrophe.textContent = '’';
-      track.append(apostrophe);
-    }
-    track.append(part);
-  }
-  banner.append(track);
-  pageShell.before(banner);
-}
 function registerChannel(selector, title, music, closeMessage) {
   const link = document.querySelector(selector);
   link.addEventListener('click', event => {
